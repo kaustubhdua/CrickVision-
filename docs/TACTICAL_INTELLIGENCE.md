@@ -92,3 +92,8 @@ The graph builder intentionally does not evaluate alternative field placements o
 ## Current maturity
 
 This graph builder is an annotation-grounded foundation. Automatic field reconstruction, bowling/batter event recognition, tactical prediction, dashboard evidence playback and causal decision evaluation remain separate milestones requiring rights-cleared annotated footage and measured acceptance tests.
+
+## Open-source evaluation references
+
+- [TrackEval](https://github.com/JonathonLuiten/TrackEval) is a reference implementation for multi-object tracking metrics including HOTA, DetA and AssA. Use a pinned revision and preserve its licence/attribution when integrating it; do not reimplement a metric from a secondary summary.
+- The existing frame-level IoU benchmark remains useful for detector smoke checks but is not a tactical-event, identity-tracking or field-coordinate benchmark.
