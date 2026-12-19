@@ -27,6 +27,7 @@ crickvision-validate-samples = "crickvision.validate_sample_manifest:main"
 crickvision-audit-dataset = "crickvision.audit_training_manifest:main"
 crickvision-research = "crickvision.research:main"
 crickvision-record-run = "crickvision.provenance:main"
+crickvision-tactical-graph = "crickvision.tactical_graph:main"
 
 [tool.setuptools.packages.find]
 include = ["crickvision*"]
