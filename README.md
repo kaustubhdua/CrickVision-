@@ -80,6 +80,10 @@ The dashboard runs processing as a local subprocess. It is intended for a single
 
 For the current testing instructions and release gates, see [docs/TESTING.md](docs/TESTING.md). Candidate real-cricket data sources and their current rights/annotation review are documented in [docs/REAL_CRICKET_DATA_RIGHTS_REVIEW.md](docs/REAL_CRICKET_DATA_RIGHTS_REVIEW.md). JSONL record contracts and benchmark annotation examples are documented in [docs/SCHEMA.md](docs/SCHEMA.md); dataset source suitability and licence gates are in [docs/DATASET_AUDIT.md](docs/DATASET_AUDIT.md).
 
+## Tactical intelligence annotation workbench
+
+The local Streamlit dashboard includes a manual tactical annotation workbench. Upload a permissioned clip, add reviewed delivery/field/bowling/batter/outcome events with frame evidence, and export JSONL annotations plus the temporal graph. This is human-in-the-loop annotation, not automatic video understanding. See [the workbench guide](docs/TACTICAL_ANNOTATION_WORKBENCH.md).
+
 ## Tactical intelligence event graph
 
 Build an evidence-linked temporal graph from manually reviewed delivery, field, bowling, batter-response and outcome annotations with `crickvision-tactical-graph`; see [tactical intelligence documentation](docs/TACTICAL_INTELLIGENCE.md). This is an annotation-grounded graph foundation, not automatic tactical recognition or causal decision evaluation.
