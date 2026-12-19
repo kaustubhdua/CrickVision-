@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -166,3 +167,123 @@ elif uploaded is not None:
                 )
 else:
     st.info("Upload a local video to begin. No video is uploaded to a hosted service by this app.")
+
+
+st.divider()
+st.subheader("Tactical annotation workbench")
+st.caption(
+    "Create human-reviewed, frame-linked tactical labels for a permissioned clip. "
+    "This is an annotation tool—not automatic tactical recognition."
+)
+
+tactical_video = st.file_uploader(
+    "Source clip for tactical annotation",
+    type=["mp4", "mov", "avi", "mkv", "webm"],
+    key="tactical_source_video",
+)
+if tactical_video is not None:
+    source_bytes = tactical_video.getvalue()
+    source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    video_id = st.text_input("Stable video ID", value=Path(tactical_video.name).stem)
+    st.caption(f"Source SHA-256: {source_sha256}")
+    st.info(
+        "Use a clip you own or are authorised to annotate. The rights field is not "
+        "verified by this tool. Each annotation must point to the exact source frames."
+    )
+    if "tactical_annotations" not in st.session_state:
+        st.session_state.tactical_annotations = []
+
+    with st.form("tactical_event_form", clear_on_submit=True):
+        st.markdown("**Add one reviewed event**")
+        event_type = st.selectbox(
+            "Event type",
+            ["delivery", "field_configuration", "bowling_variation", "batter_response", "outcome"],
+        )
+        delivery_id = st.text_input("Delivery ID", placeholder="match-01-i1-o04-b02")
+        event_id = st.text_input("Unique event ID", placeholder="match-01-i1-o04-b02-field")
+        timestamp_ms = st.number_input("Event timestamp (milliseconds)", min_value=0, step=100)
+        frame_col1, frame_col2 = st.columns(2)
+        with frame_col1:
+            frame_start = st.number_input("Evidence start frame", min_value=0, step=1)
+        with frame_col2:
+            frame_end = st.number_input("Evidence end frame", min_value=0, step=1)
+        payload_text = st.text_area(
+            "Reviewed event payload (JSON object)",
+            value='{"label": "unknown"}',
+            help="Use explicit unknown/not_visible labels instead of guessing.",
+        )
+        annotator = st.text_input("Annotator ID", value="reviewer-01")
+        submitted = st.form_submit_button("Add evidence-linked event")
+    if submitted:
+        try:
+            payload = json.loads(payload_text)
+            if not isinstance(payload, dict):
+                raise ValueError("Payload must be a JSON object.")
+            record = {
+                "event_id": event_id,
+                "delivery_id": delivery_id,
+                "event_type": event_type,
+                "timestamp_ms": timestamp_ms,
+                "evidence": {
+                    "video_id": video_id,
+                    "video_sha256": source_sha256,
+                    "frame_start": int(frame_start),
+                    "frame_end": int(frame_end),
+                },
+                "payload": payload,
+                "annotator": annotator,
+                "annotation_version": 1,
+            }
+            from crickvision.tactical_graph import validate_event
+            validated = validate_event(record)
+            if any(item["event_id"] == validated["event_id"] for item in st.session_state.tactical_annotations):
+                st.error("That event ID already exists in this annotation session.")
+            else:
+                st.session_state.tactical_annotations.append(record)
+                st.success("Event added. Review its evidence and label before exporting.")
+        except (json.JSONDecodeError, ValueError) as exc:
+            st.error(f"Could not add event: {exc}")
+
+    events = st.session_state.tactical_annotations
+    st.metric("Events in this session", len(events))
+    if events:
+        st.dataframe(
+            [
+                {
+                    "event_id": item["event_id"],
+                    "delivery_id": item["delivery_id"],
+                    "event_type": item["event_type"],
+                    "timestamp_ms": item["timestamp_ms"],
+                    "frames": f"{item['evidence']['frame_start']}–{item['evidence']['frame_end']}",
+                }
+                for item in events
+            ],
+            use_container_width=True,
+        )
+        try:
+            from crickvision.tactical_graph import build_event_graph
+            graph = build_event_graph(events)
+            event_jsonl = "".join(json.dumps(item, ensure_ascii=False) + "\\n" for item in events)
+            graph_json = json.dumps(graph, indent=2, ensure_ascii=False)
+            st.write("**Graph coverage**")
+            st.json(graph["coverage"])
+            if graph["repeated_patterns"]:
+                st.write("**Observed repeated signatures**")
+                st.json(graph["repeated_patterns"])
+            st.download_button(
+                "Download tactical annotations (JSONL)",
+                event_jsonl,
+                file_name="tactical_annotations.jsonl",
+                mime="application/x-ndjson",
+            )
+            st.download_button(
+                "Download tactical event graph (JSON)",
+                graph_json,
+                file_name="tactical_event_graph.json",
+                mime="application/json",
+            )
+        except ValueError as exc:
+            st.warning(f"Complete evidence validation before graph export: {exc}")
+    if st.button("Clear this annotation session"):
+        st.session_state.tactical_annotations = []
+        st.rerun()
